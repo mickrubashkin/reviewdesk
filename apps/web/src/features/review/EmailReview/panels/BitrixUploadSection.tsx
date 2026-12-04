@@ -91,6 +91,7 @@ export function BitrixUploadSection({
                   {robot.uploaded_by_email === "migration" ? " (assumed: it was live when statuses were simplified)" : ""}
                 </>
               )}
+              {robot.from_list ? " · from the CRM list" : ""}
             </Text>
             {canMarkUploaded && named && robot.version !== null ? (
               <Tooltip label={`Remove the mark of ${robotName(robot.robot)}`}>

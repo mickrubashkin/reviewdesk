@@ -19,6 +19,8 @@ const (
 	emailEventLiveUnmarked        = "email_live_unmarked"
 	emailEventUploaded            = "email_uploaded"
 	emailEventUploadUnmarked      = "email_upload_unmarked"
+	emailEventListRobotsLinked    = "email_list_robots_linked"
+	emailEventListRobotsUnlinked  = "email_list_robots_unlinked"
 	emailEventArchived            = "email_archived"
 	emailEventRestored            = "email_restored"
 	emailEventUpdated             = "email_updated"

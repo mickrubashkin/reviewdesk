@@ -63,8 +63,12 @@ The version of an email whose HTML was last pasted into a given robot; a robot i
 _Avoid_: Old variant, live version
 
 **Upload**:
-Pasting a version of an email into a robot, marked by a CRM operator; from then on the email is expected from that robot, for deals that enter the stage afterwards.
+Pasting a version of an email into a robot, marked by a CRM operator, or writing it to the email's element in the CRM list, which uploads it to every robot that reads from there. From then on the email is expected from that robot, for deals that enter the stage afterwards.
 _Avoid_: Publish, deploy, mark live
+
+**CRM list**:
+A Bitrix24 universal list with one element per email that holds the email's HTML. A robot set up to read the email from its element gets every upload to the list (ADR 0002). It is the only place ReviewDesk writes in the CRM.
+_Avoid_: Smart process, storage
 
 **Portal sync**:
 A read-only import of what the robots actually sent.

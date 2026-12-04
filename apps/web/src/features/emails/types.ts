@@ -179,6 +179,19 @@ export type RobotUpload = {
   version: number | null;
   uploaded_at: string | null;
   uploaded_by_email: string | null;
+  // Set when the robot reads the email from the CRM list: an upload to the
+  // list is an upload to it.
+  from_list?: boolean;
+};
+
+// CRMList is the email's element in the CRM list that robots read the email
+// from. configured is false when the server has no list set up.
+export type CRMList = {
+  configured: boolean;
+  element_id: number | null;
+  version: number | null;
+  uploaded_at: string | null;
+  uploaded_by_email: string | null;
 };
 
 export type ProductionStatus = "live" | "live_manual" | "not_seen" | "unknown";
@@ -375,6 +388,7 @@ export type RenderedEmail = {
   version: number | null;
   subject: string;
   review_status: EmailReviewStatus;
+  crm_list: CRMList;
 };
 
 export type EmailVersionSource = "initial" | "manual" | "restore" | "shared_text" | "block";

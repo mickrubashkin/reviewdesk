@@ -269,6 +269,8 @@ func listEmailEventActivity(ctx context.Context, dbpool *pgxpool.Pool, emailID s
 		emailEventLiveUnmarked,
 		emailEventUploaded,
 		emailEventUploadUnmarked,
+		emailEventListRobotsLinked,
+		emailEventListRobotsUnlinked,
 		emailEventTranslationConfirmed,
 		emailEventPlaced,
 		emailEventTranslationLinked,
@@ -435,10 +437,25 @@ func emailEventActivitySummary(action string, changes []byte, metadata []byte) s
 		if robots := metadataString(metadata, "robots"); robots != "" {
 			into = "the Bitrix24 robots of " + robots
 		}
+		if metadataString(metadata, "list") == "true" {
+			into = "the CRM list"
+			if robots := metadataString(metadata, "robots"); robots != "" {
+				into += ", read by the robots of " + robots
+			}
+		}
 		if version := metadataString(metadata, "version"); version != "" {
 			return "Uploaded version " + version + " to " + into
 		}
 		return "Uploaded to " + into
+	case emailEventListRobotsLinked, emailEventListRobotsUnlinked:
+		robots := "the robot"
+		if names := metadataString(metadata, "robots"); names != "" {
+			robots = "the robots of " + names
+		}
+		if action == emailEventListRobotsLinked {
+			return "Set " + robots + " to read the email from the CRM list"
+		}
+		return "Set " + robots + " back to a pasted copy"
 	case emailEventUploadUnmarked:
 		if robots := metadataString(metadata, "robots"); robots != "" {
 			return "Removed the Bitrix24 upload mark of " + robots
