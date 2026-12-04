@@ -62,7 +62,7 @@ ReviewDesk is a review and approval tool for HTML email sequences. Go backend (C
 - Draft/Ready is the review status set by people; Live is observed from the CRM and is not a status step.
 - In code a region's adaptation is `based_on`; `adaptation_key` and `variant = 'old'` are legacy (manager copies, old texts) and get no new uses.
 - `old` variants may still be live. Decide per email from portal sync data, don't assume they are dead.
-- Sending is manual: HTML is pasted into a Bitrix24 CRM robot. Bitrix24 access is read-only (inbound webhook).
+- Sending is done by Bitrix24 CRM robots: HTML is pasted into a robot, or the robot reads it from the email's element in the CRM list (ADR 0002). Bitrix24 access is read-only (inbound webhook), except the CRM list, which ReviewDesk writes on **Upload to the list** through its own webhook (`BITRIX_LIST_WEBHOOK_URL`, `internal/core/crmlist`).
 - `apps/api/cmd/slotplan` is the migration dry-run; re-run it on real data before any real migration.
 
 ## Board views

@@ -1,6 +1,6 @@
 # Paste into Bitrix24 and mark the upload
 
-CRM operators only. ReviewDesk reads Bitrix24 but never writes to it: the HTML is pasted into the CRM robot by hand, and the upload is marked in ReviewDesk.
+CRM operators only. The HTML gets into a CRM robot in one of two ways: it is pasted into the robot by hand and the upload is marked in ReviewDesk, or the robot reads it from the email's element in the CRM list, which ReviewDesk writes (see [Upload through the CRM list](#upload-through-the-crm-list)). The list is the only thing ReviewDesk writes in Bitrix24.
 
 ## What to upload
 
@@ -13,6 +13,18 @@ CRM operators only. ReviewDesk reads Bitrix24 but never writes to it: the HTML i
 3. In **Details → Bitrix24**, mark it uploaded for that robot. On a board with regions every manager's robot is marked on its own; **re-upload (name)** shows whose robot lags behind.
 
 After the upload the status line shows **Expected from …**: the robot sends only to deals that enter the stage after it was set up.
+
+## Upload through the CRM list
+
+When the server has a CRM list set up, **Copy for Bitrix24…** has a **CRM list** box. Each email has its own element in the list, and robots set up to read from it get the email with no pasting.
+
+1. Mark the email ready, then press **Upload v*N* to the list**. The first upload creates the email's element, and its ID appears in the box (press it to copy).
+2. Set up the robot once, in the stage's automation rules: before its **Send email**, add **Get list element information** with that element ID, and make the email body the element's HTML property.
+3. Tick the robot under **Robots that read the email from the list**. It now has the version in the list.
+
+From then on, each **Upload to the list** is an upload to every ticked robot: no pasting, and no marks to set. Robots not ticked are still pasted and marked as above. **Details → Bitrix24** shows **from the CRM list** next to the robots that read from it.
+
+Editing the email after an upload sends it back to draft, and the list keeps the uploaded version until the next upload, so the robots never send a draft. Always write to the list from ReviewDesk: the list's own editor in Bitrix24 breaks the links in the HTML.
 
 ## Already sent, but not marked
 

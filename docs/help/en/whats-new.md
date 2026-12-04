@@ -2,6 +2,10 @@
 
 The newest changes first. A dot on your account menu means there is something here you have not read yet.
 
+## 2026-12-04
+
+- CRM operators can upload an email to the CRM list instead of pasting it: a robot set up once to read the email's element in the list gets every later upload. See [Upload through the CRM list](bitrix24-upload.md#upload-through-the-crm-list).
+
 ## 2026-11-18
 
 - ReviewDesk opens where you left off: the board and view, or the email, you were last on, instead of the Onboarding timeline. See [Board views](board-views.md).

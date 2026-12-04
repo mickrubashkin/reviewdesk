@@ -38,7 +38,7 @@ The script adds `DATABASE_URL`, `WEB_DIST_DIR` and `PORT`. `DATABASE_URL` stays 
 
 ## Secrets
 
-Tokens are application secrets: `BITRIX_API_KEY` and `BITRIX_WEBHOOK_URL`. There is no `RESEND_API_KEY` here: people sign in through the portal, and @mentions reach them through the bot, so the server sends no email. The value is set only in the application card (`https://vibecode.bitrix24.tech/applications?app=<app-id>`, block «Секреты») by the owner; the API and the card never show it back. Saving it restarts the app with the new value, no deploy needed. The app reads secrets as ordinary environment variables.
+Tokens are application secrets: `BITRIX_API_KEY`, `BITRIX_WEBHOOK_URL` and `BITRIX_LIST_WEBHOOK_URL`. There is no `RESEND_API_KEY` here: people sign in through the portal, and @mentions reach them through the bot, so the server sends no email. The value is set only in the application card (`https://vibecode.bitrix24.tech/applications?app=<app-id>`, block «Секреты») by the owner; the API and the card never show it back. Saving it restarts the app with the new value, no deploy needed. The app reads secrets as ordinary environment variables.
 
 - A new token: add its name with `POST /v1/applications/<app-id>/secrets` and body `{"name": "…"}` (no value), then set the value in the card.
 - The deploy script lists the secrets: those with a value are left out of the deploy env even if `server.env` still has them; a name without a value is reported, and `server.env` still supplies it.

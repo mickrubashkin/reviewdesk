@@ -1,4 +1,4 @@
-import { Alert, Button, Checkbox, Group, Loader, Modal, Stack, Text } from "@mantine/core";
+import { Alert, Button, Checkbox, Group, Loader, Modal, Paper, Stack, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -6,10 +6,10 @@ import { useState } from "react";
 
 import { ApiError } from "../../shared/api";
 import { fetchBoards } from "../boards/api";
-import { fetchRenderedEmail, markEmailUploaded } from "./api";
+import { fetchRenderedEmail, markEmailUploaded, setListRobots, uploadToCRMList } from "./api";
 import { robotsBehind, uploadRobots } from "./reviewStatus";
 import { formatStageName } from "./stages";
-import type { EmailListItem } from "./types";
+import type { EmailListItem, RobotUpload } from "./types";
 import { copyText } from "../../shared/clipboard";
 
 type BitrixCopyModalProps = {
@@ -65,14 +65,20 @@ function BitrixCopyContent({
   // The rendered response is fresh; the list entry may predate an edit.
   const isReady = (rendered?.review_status ?? email.review_status) === "ready";
   const subject = rendered?.subject ?? email.subject;
-  const robots = uploadRobots(email);
+  // After a change to the list robots the answer is fresher than the list entry.
+  const [robotsOverride, setRobotsOverride] = useState<RobotUpload[] | null>(null);
+  const robots = robotsOverride ?? uploadRobots(email);
   // A region with managers has a robot each; pick the ones pasted.
   const named = robots.length > 1 || robots[0]?.robot !== "";
+  // Robots reading from the CRM list get the email from an upload to the list.
+  const pasted = robots.filter((robot) => !robot.from_list);
   const robotHas = (version: number | null | undefined) =>
     new Set(robots.filter((robot) => version != null && robot.version === version).map((robot) => robot.robot));
   const [chosen, setChosen] = useState<string[]>(() => robotsBehind(email).map((robot) => robot.robot));
   const current = robotHas(rendered?.version);
-  const toMark = named ? chosen.filter((robot) => !current.has(robot)) : robots.map((robot) => robot.robot);
+  const toMark = (named ? chosen.filter((robot) => !current.has(robot)) : robots.map((robot) => robot.robot)).filter((robot) =>
+    pasted.some((candidate) => candidate.robot === robot)
+  );
   const alreadyUploaded = rendered?.version != null && robots.every((robot) => current.has(robot.robot));
 
   const markMutation = useMutation({
@@ -98,6 +104,47 @@ function BitrixCopyContent({
       notifications.show({ color: "red", message: error.message, title: "Not marked" });
     },
   });
+
+  const crmList = rendered?.crm_list;
+  const listHasCurrent = crmList?.version != null && crmList.version === rendered?.version;
+  const refreshAfterList = (robotsNow: RobotUpload[]) => {
+    setRobotsOverride(robotsNow);
+    void queryClient.invalidateQueries({ queryKey: ["emails"] });
+    void queryClient.invalidateQueries({ queryKey: ["email-activity", email.id] });
+  };
+  const listUploadMutation = useMutation({
+    mutationFn: (version: number) => uploadToCRMList(email.id, version),
+    onSuccess: (response, version) => {
+      refreshAfterList(response.upload_robots);
+      notifications.show({
+        color: "green",
+        message: `Version ${version} is in the CRM list, element ${response.crm_list.element_id}.`,
+        title: "Uploaded to the list",
+      });
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) {
+        void renderedQuery.refetch();
+      }
+      notifications.show({ color: "red", message: error.message, title: "Not uploaded" });
+    },
+  });
+  const listRobotsMutation = useMutation({
+    mutationFn: ({ robot, fromList }: { robot: string; fromList: boolean }) => setListRobots(email.id, [robot], fromList),
+    onSuccess: (response) => refreshAfterList(response.upload_robots),
+    onError: (error) => notifications.show({ color: "red", message: error.message, title: "Not saved" }),
+  });
+  const copyElementID = async () => {
+    if (crmList?.element_id == null) {
+      return;
+    }
+    try {
+      await copyText(String(crmList.element_id));
+      notifications.show({ color: "green", message: `Element ID ${crmList.element_id} copied.` });
+    } catch {
+      notifications.show({ color: "red", message: "Browser blocked clipboard access.", title: "Copy failed" });
+    }
+  };
 
   const copy = async () => {
     if (!rendered) {
@@ -154,7 +201,64 @@ function BitrixCopyContent({
         </Text>
       ) : null}
 
-      {named ? (
+      {crmList?.configured ? (
+        <Paper p="sm" radius="sm" withBorder>
+          <Stack gap={8}>
+            <Group gap="xs" justify="space-between" wrap="nowrap">
+              <Text fw={600} size="sm">
+                CRM list
+              </Text>
+              {crmList.element_id != null ? (
+                <Button
+                  leftSection={<CopyIcon aria-hidden="true" size={13} />}
+                  size="compact-xs"
+                  variant="subtle"
+                  onClick={() => void copyElementID()}
+                >
+                  Element ID {crmList.element_id}
+                </Button>
+              ) : null}
+            </Group>
+            <Text c="dimmed" size="xs">
+              {crmList.version == null
+                ? "Not in the list yet."
+                : listHasCurrent
+                  ? `The list has version ${crmList.version}, the current one.`
+                  : `The list has version ${crmList.version}, older.`}
+            </Text>
+            {crmList.element_id != null ? (
+              <Stack gap={4}>
+                <Text size="xs">Robots that read the email from the list:</Text>
+                {robots.map((robot) => (
+                  <Checkbox
+                    key={robot.robot}
+                    checked={Boolean(robot.from_list)}
+                    disabled={listRobotsMutation.isPending}
+                    label={robot.robot === "" ? "The robot" : robot.robot}
+                    size="xs"
+                    onChange={(event) => listRobotsMutation.mutate({ robot: robot.robot, fromList: event.currentTarget.checked })}
+                  />
+                ))}
+              </Stack>
+            ) : null}
+            <Button
+              disabled={!isReady || rendered?.version == null || listHasCurrent}
+              loading={listUploadMutation.isPending}
+              size="xs"
+              variant={listHasCurrent ? "light" : "filled"}
+              onClick={() => rendered?.version != null && listUploadMutation.mutate(rendered.version)}
+            >
+              {listHasCurrent ? "The list is up to date" : `Upload v${rendered?.version ?? "–"} to the list`}
+            </Button>
+            <Text c="dimmed" size="xs">
+              A robot reads from the list once its stage has “Get list element information” with this element ID before
+              its “Send email”, and the email body is the element&apos;s HTML. Then tick it here.
+            </Text>
+          </Stack>
+        </Paper>
+      ) : null}
+
+      {named && pasted.length > 0 ? (
         <Checkbox.Group
           label="Pasted into the robots of"
           size="sm"
@@ -163,7 +267,7 @@ function BitrixCopyContent({
           onChange={(value) => setChosen(value.filter((robot) => !current.has(robot)))}
         >
           <Stack gap={6} mt={6}>
-            {robots.map((robot) => (
+            {pasted.map((robot) => (
               <Checkbox
                 key={robot.robot}
                 disabled={current.has(robot.robot)}

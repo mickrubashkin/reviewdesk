@@ -58,6 +58,8 @@ func RegisterEmailRoutes(r chi.Router, dbpool *pgxpool.Pool) {
 	r.Patch("/api/emails/{id}/restore", restoreEmailHandler(dbpool))
 	r.Patch("/api/emails/{id}/live", markEmailLiveHandler(dbpool))
 	r.Patch("/api/emails/{id}/uploaded", markEmailUploadedHandler(dbpool))
+	r.Post("/api/emails/{id}/crm-list", uploadToCRMListHandler(dbpool))
+	r.Patch("/api/emails/{id}/list-robots", setListRobotsHandler(dbpool))
 	r.Patch("/api/emails/{id}/take", takeEmailHandler(dbpool))
 	r.Get("/api/emails/{id}/translation", translationHandler(dbpool))
 	r.Post("/api/emails/{id}/translation/confirm", confirmTranslationHandler(dbpool))
@@ -814,6 +816,8 @@ type renderedEmailResponse struct {
 	// dialog shows what was actually copied, not a stale list entry.
 	Subject      string `json:"subject"`
 	ReviewStatus string `json:"review_status"`
+	// CRMList is the email's element in the CRM list, if it has one.
+	CRMList CRMList `json:"crm_list"`
 }
 
 func getRenderedEmailHandler(dbpool *pgxpool.Pool) http.HandlerFunc {
@@ -825,14 +829,17 @@ func getRenderedEmailHandler(dbpool *pgxpool.Pool) http.HandlerFunc {
 		var editableFieldsJSON []byte
 		var version *int
 		var subject, reviewStatus string
+		_, listConfigured := openCRMList()
+		crmList := CRMList{Configured: listConfigured}
 		err := dbpool.QueryRow(r.Context(), `
 			SELECT template_html, preheader, editable_fields,
 				(SELECT max(version_number) FROM email_versions WHERE email_id = emails.id),
-				COALESCE(subject, ''), review_status
+				COALESCE(subject, ''), review_status, `+crmListColumns+`
 			FROM emails
 			WHERE id = $1
 				AND archived_at IS NULL;
-		`, id).Scan(&templateHTML, &preheader, &editableFieldsJSON, &version, &subject, &reviewStatus)
+		`, id).Scan(&templateHTML, &preheader, &editableFieldsJSON, &version, &subject, &reviewStatus,
+			&crmList.ElementID, &crmList.Version, &crmList.UploadedAt, &crmList.UploadedByEmail)
 		if err != nil {
 			http.Error(w, "email not found", http.StatusNotFound)
 			return
@@ -855,7 +862,7 @@ func getRenderedEmailHandler(dbpool *pgxpool.Pool) http.HandlerFunc {
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(renderedEmailResponse{HTML: html, Version: version, Subject: subject, ReviewStatus: reviewStatus})
+		_ = json.NewEncoder(w).Encode(renderedEmailResponse{HTML: html, Version: version, Subject: subject, ReviewStatus: reviewStatus, CRMList: crmList})
 	}
 }
 

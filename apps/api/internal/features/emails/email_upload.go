@@ -36,6 +36,9 @@ type RobotUpload struct {
 	Version         *int       `json:"version"`
 	UploadedAt      *time.Time `json:"uploaded_at"`
 	UploadedByEmail *string    `json:"uploaded_by_email"`
+	// FromList is set when the robot reads the email from the CRM list, so
+	// an upload to the list is an upload to it.
+	FromList bool `json:"from_list"`
 }
 
 type markEmailUploadedResponse struct {

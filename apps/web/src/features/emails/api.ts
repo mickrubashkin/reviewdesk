@@ -1,5 +1,6 @@
 import { ApiError, fetchJson } from "../../shared/api";
 import type {
+  CRMList,
   BasedOnStatus,
   CreateCommentMessagePayload,
   CreateEmailCommentPayload,
@@ -108,6 +109,28 @@ export function markEmailUploaded(
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ uploaded, version, robots }),
+  });
+}
+
+type CRMListResponse = { crm_list: CRMList; upload_robots: RobotUpload[] };
+
+// uploadToCRMList writes the given version of a ready email into its
+// element of the CRM list; robots that read from the list get it.
+export function uploadToCRMList(emailId: string, version: number): Promise<CRMListResponse> {
+  return fetchJson(`/api/emails/${encodeURIComponent(emailId)}/crm-list`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ version }),
+  });
+}
+
+// setListRobots records robots set up to read the email from the CRM list,
+// or back to a pasted copy.
+export function setListRobots(emailId: string, robots: string[], fromList: boolean): Promise<CRMListResponse> {
+  return fetchJson(`/api/emails/${encodeURIComponent(emailId)}/list-robots`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ robots, from_list: fromList }),
   });
 }
 
