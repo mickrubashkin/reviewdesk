@@ -222,6 +222,14 @@ func TestUploadToCRMListWritesInternalExpressions(t *testing.T) {
 		t.Fatalf("expected the internal form in the subject, got %q", saved.Subject)
 	}
 
+	// A changed internal form reaches the list by uploading the same version again.
+	if _, err := dbpool.Exec(ctx, `UPDATE bitrix_variables SET list_expression = '{=Document:ASSIGNED_BY.UF_USR_2}' WHERE position = 990;`); err != nil {
+		t.Fatal(err)
+	}
+	if response := upload(); response.Code != http.StatusOK || !strings.Contains(list.saved[1].HTML, "UF_USR_2") {
+		t.Fatalf("expected the same version uploaded again with the new form, got %d", response.Code)
+	}
+
 	// A variable with no internal form stops the upload and is named.
 	if _, err := dbpool.Exec(ctx, `UPDATE emails SET subject = 'Call {{Test person: Phone}}' WHERE id = $1;`, emailID); err != nil {
 		t.Fatal(err)
@@ -230,7 +238,7 @@ func TestUploadToCRMListWritesInternalExpressions(t *testing.T) {
 	if response.Code != http.StatusUnprocessableEntity || !strings.Contains(response.Body.String(), "{{Test person: Phone}}") {
 		t.Fatalf("expected 422 naming the variable, got %d: %s", response.Code, response.Body.String())
 	}
-	if len(list.saved) != 1 {
+	if len(list.saved) != 2 {
 		t.Fatalf("expected nothing written to the list, got %d writes", len(list.saved))
 	}
 }
