@@ -2,6 +2,10 @@
 
 The newest changes first. A dot on your account menu means there is something here you have not read yet.
 
+## 2026-12-07
+
+- Bitrix variables have an **Expression for the CRM list**: their internal form, which the upload to the CRM list writes so that Bitrix24 fills them in. An email with a variable that lacks it is not uploaded to the list. See [Bitrix variables in the list](bitrix24-upload.md#bitrix-variables-in-the-list).
+
 ## 2026-12-04
 
 - CRM operators can upload an email to the CRM list instead of pasting it: a robot set up once to read the email's element in the list gets every later upload. See [Upload through the CRM list](bitrix24-upload.md#upload-through-the-crm-list).

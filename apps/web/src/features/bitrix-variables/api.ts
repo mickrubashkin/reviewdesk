@@ -3,10 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchJson } from "../../shared/api";
 
 // A Bitrix24 expression the CRM robot fills in when it sends an email, e.g.
-// the responsible manager's booking link. Shared by all boards.
+// the responsible manager's booking link. Shared by all boards. list_expression
+// is its internal form, which an upload to the CRM list writes instead.
 export type BitrixVariable = {
   label: string;
   expression: string;
+  list_expression: string;
   example: string;
   note: string;
 };

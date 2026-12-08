@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/mickrubashkin/reviewdesk/apps/api/internal/core/auth"
+	"github.com/mickrubashkin/reviewdesk/apps/api/internal/core/crmlist"
 	"github.com/mickrubashkin/reviewdesk/apps/api/internal/emailedit"
 )
 
@@ -26,12 +27,14 @@ const (
 
 // Variable is a Bitrix24 expression that the CRM robot fills in when it sends
 // an email, e.g. the responsible manager's booking link. Emails keep the
-// expression as is; the preview shows Example in its place.
+// expression as is; the preview shows Example in its place. ListExpression is
+// the internal form an upload to the CRM list writes instead (#227).
 type Variable struct {
-	Label      string `json:"label"`
-	Expression string `json:"expression"`
-	Example    string `json:"example"`
-	Note       string `json:"note"`
+	Label          string `json:"label"`
+	Expression     string `json:"expression"`
+	ListExpression string `json:"list_expression"`
+	Example        string `json:"example"`
+	Note           string `json:"note"`
 }
 
 type variablesPayload struct {
@@ -83,7 +86,7 @@ func putVariablesHandler(dbpool *pgxpool.Pool) http.HandlerFunc {
 
 func loadVariables(ctx context.Context, dbpool *pgxpool.Pool) ([]Variable, error) {
 	rows, err := dbpool.Query(ctx, `
-		SELECT label, expression, example, note FROM bitrix_variables ORDER BY position;
+		SELECT label, expression, list_expression, example, note FROM bitrix_variables ORDER BY position;
 	`)
 	if err != nil {
 		return nil, err
@@ -92,7 +95,7 @@ func loadVariables(ctx context.Context, dbpool *pgxpool.Pool) ([]Variable, error
 	variables := []Variable{}
 	for rows.Next() {
 		var variable Variable
-		if err := rows.Scan(&variable.Label, &variable.Expression, &variable.Example, &variable.Note); err != nil {
+		if err := rows.Scan(&variable.Label, &variable.Expression, &variable.ListExpression, &variable.Example, &variable.Note); err != nil {
 			return nil, err
 		}
 		variables = append(variables, variable)
@@ -112,9 +115,9 @@ func saveVariables(ctx context.Context, dbpool *pgxpool.Pool, variables []Variab
 	}
 	for position, variable := range variables {
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO bitrix_variables (position, label, expression, example, note, updated_by_email)
-			VALUES ($1, $2, $3, $4, $5, $6);
-		`, position, variable.Label, variable.Expression, variable.Example, variable.Note, updatedBy); err != nil {
+			INSERT INTO bitrix_variables (position, label, expression, list_expression, example, note, updated_by_email)
+			VALUES ($1, $2, $3, $4, $5, $6, $7);
+		`, position, variable.Label, variable.Expression, variable.ListExpression, variable.Example, variable.Note, updatedBy); err != nil {
 			return err
 		}
 	}
@@ -130,6 +133,7 @@ func normalizeVariables(input []Variable) ([]Variable, error) {
 	for _, variable := range input {
 		variable.Label = strings.TrimSpace(variable.Label)
 		variable.Expression = strings.TrimSpace(variable.Expression)
+		variable.ListExpression = strings.TrimSpace(variable.ListExpression)
 		variable.Example = strings.TrimSpace(variable.Example)
 		variable.Note = strings.TrimSpace(variable.Note)
 		switch {
@@ -141,6 +145,10 @@ func normalizeVariables(input []Variable) ([]Variable, error) {
 			return nil, fmt.Errorf("%q: the expression must be a single Bitrix24 expression, e.g. {{Responsible person > Booking link}}", variable.Label)
 		case utf8.RuneCountInString(variable.Expression) > maxVariableExpression:
 			return nil, fmt.Errorf("%q: the expression is too long", variable.Label)
+		case variable.ListExpression != "" && !crmlist.IsInternalExpression(variable.ListExpression):
+			return nil, fmt.Errorf("%q: the expression for the CRM list must be a single expression in the internal form, e.g. {=Document:ASSIGNED_BY.UF_USR_123}", variable.Label)
+		case utf8.RuneCountInString(variable.ListExpression) > maxVariableExpression:
+			return nil, fmt.Errorf("%q: the expression for the CRM list is too long", variable.Label)
 		case utf8.RuneCountInString(variable.Example) > maxVariableExample:
 			return nil, fmt.Errorf("%q: the example is too long", variable.Label)
 		case utf8.RuneCountInString(variable.Note) > maxVariableNote:
