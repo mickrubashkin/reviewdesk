@@ -242,13 +242,15 @@ function BitrixCopyContent({
               </Stack>
             ) : null}
             <Button
-              disabled={!isReady || rendered?.version == null || listHasCurrent}
+              disabled={!isReady || rendered?.version == null}
               loading={listUploadMutation.isPending}
               size="xs"
               variant={listHasCurrent ? "light" : "filled"}
               onClick={() => rendered?.version != null && listUploadMutation.mutate(rendered.version)}
             >
-              {listHasCurrent ? "The list is up to date" : `Upload v${rendered?.version ?? "–"} to the list`}
+              {listHasCurrent
+                ? `Upload v${rendered.version} again`
+                : `Upload v${rendered?.version ?? "–"} to the list`}
             </Button>
             <Text c="dimmed" size="xs">
               A robot reads from the list once its stage has “Get list element information” with this element ID before
