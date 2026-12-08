@@ -171,3 +171,66 @@ func TestUploadToCRMListMarksLinkedRobots(t *testing.T) {
 		t.Fatalf("expected 503 without a configured list, got %d", code)
 	}
 }
+
+func TestUploadToCRMListWritesInternalExpressions(t *testing.T) {
+	dbpool := testDBPool(t)
+	ctx := context.Background()
+	superAdmin := createTestUserWithRole(t, dbpool, "super_admin")
+	board := createTestBoard(t, dbpool, "email-crm-list-expressions-test", []string{"registered"})
+	if _, err := dbpool.Exec(ctx, `
+		INSERT INTO bitrix_variables (position, label, expression, list_expression)
+		VALUES (990, 'Booking link', '{{Test person: Booking link}}', '{=Document:ASSIGNED_BY.UF_USR_1}'),
+			(991, 'Phone', '{{Test person: Phone}}', '');
+	`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = dbpool.Exec(context.Background(), `DELETE FROM bitrix_variables WHERE position IN (990, 991);`)
+		_, _ = dbpool.Exec(context.Background(), `DELETE FROM email_events WHERE email_id IN (SELECT id FROM emails WHERE sequence = $1);`, board)
+		_, _ = dbpool.Exec(context.Background(), `DELETE FROM emails WHERE sequence = $1;`, board)
+	})
+	var emailID string
+	if err := dbpool.QueryRow(ctx, `
+		INSERT INTO emails (slug, title, sequence, stage, sort_order, language, variant, original_html, template_html, review_status, subject)
+		VALUES ('email-crm-list-expressions-test', 'Welcome', $1, 'registered', 101, 'en', 'new', '<p>x</p>',
+			'<p><a href="{{Test person: Booking link}}">Book</a> © {{=date(''Y'')}}</p>', 'ready', 'Hi from {{Test person: Booking link}}')
+		RETURNING id;
+	`, board).Scan(&emailID); err != nil {
+		t.Fatal(err)
+	}
+	insertTestEmailVersion(t, dbpool, emailID, superAdmin.Email, "manual")
+
+	list := &fakeCRMList{}
+	useFakeCRMList(t, list)
+	router := chi.NewRouter()
+	RegisterEmailRoutes(router, dbpool)
+	upload := func() *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodPost, "/api/emails/"+emailID+"/crm-list", strings.NewReader(`{"version":1}`))
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, withAuthUser(request, superAdmin))
+		return response
+	}
+
+	if response := upload(); response.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", response.Code, response.Body.String())
+	}
+	saved := list.saved[0]
+	if !strings.Contains(saved.HTML, `href="{=Document:ASSIGNED_BY.UF_USR_1}"`) || !strings.Contains(saved.HTML, `{{=date('Y')}}`) {
+		t.Fatalf("expected the internal form and the calculated expression kept, got %s", saved.HTML)
+	}
+	if saved.Subject != "Hi from {=Document:ASSIGNED_BY.UF_USR_1}" {
+		t.Fatalf("expected the internal form in the subject, got %q", saved.Subject)
+	}
+
+	// A variable with no internal form stops the upload and is named.
+	if _, err := dbpool.Exec(ctx, `UPDATE emails SET subject = 'Call {{Test person: Phone}}' WHERE id = $1;`, emailID); err != nil {
+		t.Fatal(err)
+	}
+	response := upload()
+	if response.Code != http.StatusUnprocessableEntity || !strings.Contains(response.Body.String(), "{{Test person: Phone}}") {
+		t.Fatalf("expected 422 naming the variable, got %d: %s", response.Code, response.Body.String())
+	}
+	if len(list.saved) != 1 {
+		t.Fatalf("expected nothing written to the list, got %d writes", len(list.saved))
+	}
+}

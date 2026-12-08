@@ -9,6 +9,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -166,6 +167,17 @@ func uploadToCRMListHandler(dbpool *pgxpool.Pool) http.HandlerFunc {
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "failed to render email %s: %v\n", id, err)
 			http.Error(w, "failed to render email", http.StatusInternalServerError)
+			return
+		}
+
+		html, subject, missing, err := listExpressions(ctx, tx, html, subject)
+		if err != nil {
+			http.Error(w, "failed to load the Bitrix variables", http.StatusInternalServerError)
+			return
+		}
+		if len(missing) > 0 {
+			http.Error(w, "Bitrix24 fills these in only in the internal form, which they lack: "+strings.Join(missing, ", ")+
+				". Add it to the variable in Settings → Content → Bitrix variables.", http.StatusUnprocessableEntity)
 			return
 		}
 
@@ -347,4 +359,35 @@ func markRobotsUploaded(ctx context.Context, tx pgx.Tx, emailID string, robots [
 		SET version = EXCLUDED.version, uploaded_at = now(), uploaded_by_email = EXCLUDED.uploaded_by_email;
 	`, emailID, robots, version, byEmail)
 	return err
+}
+
+// listExpressions writes the Bitrix variables in the HTML and the subject in
+// their internal form, the only one "Send email" evaluates in a value read from
+// the list. It returns the display forms with no internal form.
+func listExpressions(ctx context.Context, tx pgx.Tx, html, subject string) (string, string, []string, error) {
+	rows, err := tx.Query(ctx, `SELECT expression, list_expression FROM bitrix_variables;`)
+	if err != nil {
+		return "", "", nil, err
+	}
+	internal := map[string]string{}
+	for rows.Next() {
+		var expression, listExpression string
+		if err := rows.Scan(&expression, &listExpression); err != nil {
+			rows.Close()
+			return "", "", nil, err
+		}
+		internal[expression] = listExpression
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return "", "", nil, err
+	}
+	html, missing := crmlist.InternalExpressions(html, internal)
+	subject, missingInSubject := crmlist.InternalExpressions(subject, internal)
+	for _, expression := range missingInSubject {
+		if !slices.Contains(missing, expression) {
+			missing = append(missing, expression)
+		}
+	}
+	return html, subject, missing, nil
 }

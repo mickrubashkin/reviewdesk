@@ -25,7 +25,7 @@ import {
 } from "../api";
 import styles from "../../auth-events/AuthEvents/AuthEvents.module.css";
 
-const emptyVariable: BitrixVariable = { label: "", expression: "", example: "", note: "" };
+const emptyVariable: BitrixVariable = { label: "", expression: "", list_expression: "", example: "", note: "" };
 
 export function BitrixVariables({ currentUserRole }: { currentUserRole: UserRole }) {
   const variablesQuery = useBitrixVariables();
@@ -77,6 +77,12 @@ function VariablesForm({ variables }: { variables: BitrixVariable[] }) {
         copy the text it adds), for example {"{{Responsible person > Booking link}}"}. The service
         keeps it in the email unchanged; the preview shows the example instead.
       </Text>
+      <Text c="dimmed" size="sm">
+        Emails uploaded to the CRM list need the internal form too, for example{" "}
+        {"{=Document:ASSIGNED_BY.UF_USR_123}"} for a field of the responsible person: Bitrix24 does
+        not fill in the expression above in a text read from the list. Without it, an email with
+        the variable can&apos;t be uploaded to the list.
+      </Text>
 
       {draft.length === 0 ? (
         <Text c="dimmed" size="sm">
@@ -103,6 +109,14 @@ function VariablesForm({ variables }: { variables: BitrixVariable[] }) {
                   onChange={(event) => update(index, { expression: event.currentTarget.value })}
                 />
               </Group>
+              <TextInput
+                description="Internal form, needed to upload emails to the CRM list"
+                label="Expression for the CRM list"
+                placeholder="{=Document:ASSIGNED_BY.UF_USR_123}"
+                styles={{ input: { fontFamily: "var(--mantine-font-family-monospace)" } }}
+                value={variable.list_expression}
+                onChange={(event) => update(index, { list_expression: event.currentTarget.value })}
+              />
               <Group grow>
                 <TextInput
                   description="Shown in the preview"

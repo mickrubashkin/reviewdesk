@@ -26,6 +26,10 @@ From then on, each **Upload to the list** is an upload to every ticked robot: no
 
 Editing the email after an upload sends it back to draft, and the list keeps the uploaded version until the next upload, so the robots never send a draft. Always write to the list from ReviewDesk: the list's own editor in Bitrix24 breaks the links in the HTML.
 
+### Bitrix variables in the list
+
+In a text read from the list, Bitrix24 fills in a variable only in its internal form, such as `{=Document:ASSIGNED_BY.UF_USR_123}`, not in the form the robot editor shows (`{{Responsible person: Booking link}}`). The upload writes each variable in its internal form, so a super admin adds that form once to every variable used in emails, in **Settings → Content → Bitrix variables** → **Expression for the CRM list**. A field of the deal's responsible person is `{=Document:ASSIGNED_BY.UF_USR_…}`, with the field's code from the user field settings. Until it is there, an email with the variable is not uploaded and the message names the variable. Calculated expressions such as `{{=date('Y')}}` work as they are.
+
 ## Already sent, but not marked
 
 **My tasks → Already sent by the portal** lists emails the portal sends in the current version that are not marked uploaded. Check and mark them.
